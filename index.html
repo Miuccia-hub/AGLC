@@ -1,0 +1,947 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Guided AGLC4 footnote builder for cases, legislation, journal articles and books, with page references into the manual.">
+<style>:root{color-scheme:light dark}body{margin:0}[hidden]{display:none!important}</style>
+<title>AGLC4 Citation Navigator</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&display=swap">
+<style>
+/* Layout: a question-by-question path on the left, a live citation with its manual page references pinned on the right.
+   Palette: paper, ink, a deep law-report teal, an amber for "check this" prompts. Type: Literata for citations, Plex Sans for the interface. */
+:root{
+  --paper:#f5f6f4; --card:#ffffff; --ink:#18232a; --muted:#5b6b72; --line:#d9dfdd; --soft:#eaeeec;
+  --accent:#0c5a66; --accent-ink:#ffffff; --accent-soft:#dcecee;
+  --warn-bg:#fbf1d9; --warn-ink:#6b4a05; --warn-line:#e8cf8f;
+  --note-ink:#3d5a61;
+  --serif:'Literata',Georgia,'Times New Roman',serif; --sans:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#12191c; --card:#192327; --ink:#e6ecec; --muted:#9aaaae; --line:#2c3a3f; --soft:#212d31;
+  --accent:#7cc7d1; --accent-ink:#0b1a1d; --accent-soft:#1d3a40;
+  --warn-bg:#3a2f12; --warn-ink:#f1d9a0; --warn-line:#6b5521; --note-ink:#a6c3c9; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#12191c; --card:#192327; --ink:#e6ecec; --muted:#9aaaae; --line:#2c3a3f; --soft:#212d31;
+  --accent:#7cc7d1; --accent-ink:#0b1a1d; --accent-soft:#1d3a40;
+  --warn-bg:#3a2f12; --warn-ink:#f1d9a0; --warn-line:#6b5521; --note-ink:#a6c3c9; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font:15px/1.5 var(--sans)}
+.wrap{max-width:1120px;margin:0 auto;padding-inline:16px;padding-block:20px 56px}
+header.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:20px}
+h1{font:600 1.55rem/1.15 var(--serif);margin:0;letter-spacing:-.01em}
+.sub-h{color:var(--muted);margin:4px 0 0;font-size:.9rem}
+.tabs{display:flex;gap:4px;background:var(--soft);padding:3px;border-radius:8px}
+.tab{font:500 .9rem var(--sans);border:0;background:transparent;color:var(--muted);padding:7px 14px;border-radius:6px;cursor:pointer}
+.tab.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h2{font:600 1.35rem/1.25 var(--serif);margin:0 0 6px;text-wrap:balance}
+h3{margin:0}
+.help{color:var(--muted);margin:0 0 16px;max-width:65ch}
+.fine{color:var(--muted);font-size:.8rem;margin:10px 0 0}
+.trail ol{display:flex;flex-wrap:wrap;gap:4px;list-style:none;padding:0;margin:0 0 18px;align-items:center}
+.trail li+li::before{content:"›";color:var(--muted);margin-right:4px}
+.crumb{border:0;background:none;color:var(--accent);cursor:pointer;padding:3px 4px;border-radius:4px;font-size:.88rem;text-align:left}
+.crumb:hover{text-decoration:underline}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.opt{display:flex;flex-direction:column;gap:4px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:13px 14px;cursor:pointer;min-width:0}
+.opt:hover{border-color:var(--accent)}
+.ol{font-weight:600}.od{color:var(--muted);font-size:.86rem}
+.oa{margin-top:auto;padding-top:6px;color:var(--accent);font-size:.78rem;font-weight:500;text-transform:uppercase;letter-spacing:.06em}
+.build{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+.outcol{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);display:flex;flex-direction:column;gap:12px}
+.outcard{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.outcard h3{font:600 .72rem var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin-bottom:8px}
+.cite{font:400 1.05rem/1.6 var(--serif);overflow-wrap:anywhere;padding:10px 12px;background:var(--paper);border-radius:6px;border:1px solid var(--line);min-height:3.2em}
+.cite.small{font-size:.95rem;margin-top:10px}
+.cite sup{font-size:.7em}
+.outbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:10px}
+.btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:6px;padding:8px 14px;font-weight:500;cursor:pointer}
+.chk{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:.9rem}
+.toast{font-size:.82rem;color:var(--accent)}
+.warns{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.warns li{display:flex;gap:9px;font-size:.86rem;line-height:1.4;padding:7px 9px;border-radius:6px}
+.warns .wt{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;font-weight:600;flex:none;padding-top:2px;width:3.2em}
+.warns .check{background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-line)}
+.warns .note{color:var(--note-ink);background:var(--soft)}
+.rules{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.rules li,.idx li{display:grid;grid-template-columns:3.6em minmax(0,1fr) auto;gap:10px;padding:6px 0;border-top:1px solid var(--line);align-items:baseline;font-size:.88rem}
+.rules li:first-child,.idx li:first-child{border-top:0}
+.rn{font-variant-numeric:tabular-nums;font-weight:600;color:var(--accent)}
+.pg{font-variant-numeric:tabular-nums;font-size:.8rem;background:var(--accent-soft);color:var(--accent);padding:1px 8px;border-radius:99px;white-space:nowrap}
+.rules.big{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 16px;max-width:760px}
+.rules.big li{font-size:.98rem;padding:10px 0}
+.idx{list-style:none;padding:6px 16px;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px;max-width:820px}
+.idx .d1 .rt{font-weight:600}.idx .d3,.idx .d4{color:var(--muted)}
+.sub summary{cursor:pointer;font-weight:600;font-size:.92rem}
+.subform{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+.subform .field:nth-of-type(3){grid-column:1/-1}
+.subform #subOut,.subform .warns{grid-column:1/-1;margin-top:0}
+.formcol{min-width:0}
+#form{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+#form>*{grid-column:1/-1;min-width:0}
+#form>.field.half{grid-column:span 1}
+.field[hidden],[hidden]{display:none!important}
+.grp{grid-column:1/-1;font:600 .72rem var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--muted);border-top:1px solid var(--line);padding-top:14px;margin-top:6px}
+#form>.grp:first-child{border-top:0;padding-top:0;margin-top:0}
+.field label,.plabel{display:flex;justify-content:space-between;gap:8px;font-weight:500;font-size:.88rem;margin-bottom:4px}
+input[type=text],input:not([type]),select{width:100%;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-width:0}
+input:focus,select:focus{border-color:var(--accent)}
+.hint{margin:4px 0 0;color:var(--muted);font-size:.8rem;line-height:1.35}
+.prow{display:flex;gap:6px;margin-bottom:6px}
+.rowp select{width:auto;flex:0 0 11.5em}
+.x{border:1px solid var(--line);background:var(--card);border-radius:6px;width:34px;cursor:pointer;color:var(--muted);flex:none}
+.link{border:0;background:none;color:var(--accent);cursor:pointer;padding:2px 0;font-size:.85rem;text-align:left}
+.link:hover{text-decoration:underline}
+.sug{font-weight:400}
+.example{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;background:var(--accent-soft);color:var(--ink);border-radius:8px;padding:9px 12px;margin:10px 0 16px;font-size:.88rem}
+.checkf{padding:2px 0}
+.point{max-width:760px}
+footer{margin-top:36px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted);font-size:.8rem;max-width:80ch}
+.search{display:flex;gap:10px;margin:0 0 14px;max-width:820px}
+@media (max-width:860px){
+  .build{grid-template-columns:minmax(0,1fr)}
+  .outcol{position:static;order:-1}
+  #form,.subform{grid-template-columns:1fr}
+  #form>.field.half{grid-column:1/-1}
+  .rowp select{flex-basis:9em}
+}
+@media (prefers-reduced-motion:no-preference){.opt,.btn{transition:border-color .12s,background-color .12s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div><h1>AGLC4 Citation Navigator</h1><p class="sub-h">Answer a few questions, get the footnote, and see where to read the rule in the Australian Guide to Legal Citation, 4th edition.</p></div>
+    <div class="tabs" role="tablist"><button class="tab on" role="tab" data-view="guide" aria-selected="true" type="button">Guided citation</button><button class="tab" role="tab" data-view="find" aria-selected="false" type="button">Find in the manual</button></div>
+  </header>
+  <main>
+    <div id="guide"></div>
+    <div id="find" hidden>
+      <h2>Find in the manual</h2>
+      <p class="help">Search every section and rule heading in the Guide. Page numbers are the printed page numbers, so they match the numbers at the foot of each page. In the PDF file, add 25.</p>
+      <div class="search"><input id="q" type="text" placeholder="Try: treaty, website, ibid, pinpoint, Hansard" aria-label="Search the manual" autocomplete="off"></div>
+      <div id="findList"></div>
+    </div>
+  </main>
+  <footer>Prototype. Citation rules are taken from the AGLC4 (Melbourne University Law Review Association, 2018). Always check the result against the Guide for unusual sources. Examples shown on first load come from the Guide itself.</footer>
+</div>
+<script>
+/* ===== Pure citation logic (no DOM) ===== */
+const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const it = s => '<i>' + esc(s) + '</i>';
+/* *text* in a title becomes italic (for case names inside article titles) */
+const mk = s => esc(s).replace(/\*([^*]+)\*/g, '<i>$1</i>');
+const trim = s => (s == null ? '' : String(s)).replace(/\s+/g, ' ').trim();
+const ordinal = n => { n = parseInt(n, 10); if (!n) return ''; const m = n % 100, d = n % 10;
+  const suf = (m >= 11 && m <= 13) ? 'th' : d === 1 ? 'st' : d === 2 ? 'nd' : d === 3 ? 'rd' : 'th';
+  return n + '<sup>' + suf + '</sup>'; };
+
+/* Rule 1.10.1: minimum digits in the second number; keep both final digits when they are 10-19 */
+function shortenSpan(a, b) {
+  if (a.length !== b.length || +b <= +a) return a + '–' + b;
+  let i = 0; while (i < a.length - 1 && a[i] === b[i]) i++;
+  let keep = b.slice(i);
+  const last2 = b.slice(-2);
+  if (b.length >= 2 && +last2 >= 10 && +last2 <= 19 && keep.length < 2) keep = last2;
+  return a + '–' + keep;
+}
+/* Normalise page lists such as "247-248, 250" -> "247–8, 250". Square-bracket text is left alone. */
+function spanList(s) {
+  s = trim(s); if (!s) return '';
+  return s.split(/(\[[^\]]*\])/).map(part => {
+    if (part[0] === '[') return part;
+    return part.replace(/(\d+)\s*(?:–|—|-|to)\s*(\d+)/g, (m, a, b) => shortenSpan(a, b));
+  }).join('');
+}
+/* Paragraph pinpoints: "57-63, 70" -> "[57]–[63], [70]" */
+function parasFmt(s) {
+  s = trim(s).replace(/[\[\]]/g, ''); if (!s) return '';
+  return s.split(/\s*,\s*/).filter(Boolean).map(p => {
+    const m = p.match(/^(\S+?)\s*(?:–|—|-|to)\s*(\S+)$/);
+    return m ? '[' + m[1] + ']–[' + m[2] + ']' : '[' + p + ']';
+  }).join(', ');
+}
+function pinCase(pages, paras, judge) {
+  const pg = spanList(pages), pr = parasFmt(paras); let p = '';
+  if (pg) p += ', ' + esc(pg) + (pr ? ' ' + pr : ''); else if (pr) p += ', ' + pr;
+  if (judge && trim(judge)) p += ' (' + esc(trim(judge)) + ')';
+  return p;
+}
+
+/* ---- Names (rule 4.1) ---- */
+const HONORIFIC = /^(the\s+hon\.?|hon\.?|dr\.?|prof\.?|professor|associate professor|assoc\.? prof\.?|mr\.?|mrs\.?|ms\.?|miss)\s+/i;
+const POSTNOM = /(,?\s+(QC|SC|KC|AM|AO|AC|OAM|PhD|LLB|LLM|JD|MP|MLA|OBE|CBE))+\s*$/;
+function tidyPerson(raw) {
+  let s = trim(raw), notes = [];
+  if (!s) return { s: '', notes };
+  let t = s;
+  for (let k = 0; k < 3 && HONORIFIC.test(t); k++) t = t.replace(HONORIFIC, '');
+  t = t.replace(POSTNOM, '');
+  if (t !== s) notes.push('Removed titles or post-nominals from “' + s + '” (rule 4.1.1).');
+  const toks = t.split(' ');
+  const out = []; let init = '';
+  const flush = () => { if (init) { out.push(init); init = ''; } };
+  toks.forEach(tok => {
+    const m = tok.match(/^([A-Z])\.?$/);
+    const m2 = tok.match(/^((?:[A-Z]\.)+[A-Z]?\.?)$/);
+    if (m) init += m[1];
+    else if (m2) init += tok.replace(/\./g, '');
+    else { flush(); out.push(tok); }
+  });
+  flush();
+  const r = out.join(' ');
+  if (r !== t) notes.push('Initials written without spaces or full stops: “' + r + '” (rule 4.1.1).');
+  return { s: r, notes };
+}
+function nameList(list, suffixFn) {
+  const names = (list || []).map(x => tidyPerson(x)).filter(x => x.s);
+  const notes = names.flatMap(x => x.notes);
+  const ns = names.map(x => esc(x.s));
+  let s = '';
+  if (ns.length === 0) s = '';
+  else if (ns.length === 1) s = ns[0];
+  else if (ns.length === 2) s = ns[0] + ' and ' + ns[1];
+  else if (ns.length === 3) s = ns[0] + ', ' + ns[1] + ' and ' + ns[2];
+  else { s = ns[0] + ' et al'; notes.push('More than three authors: only the first is named, followed by “et al” (rule 4.1.2).'); }
+  return { s, count: names.length, raw: names.map(x => x.s), notes };
+}
+const surname = full => { const t = trim(full).split(' '); return t[t.length - 1]; };
+
+/* ---- Case names (rule 2.1) ---- */
+function tidyParty(raw, pos) {
+  let s = trim(raw), notes = [];
+  const rep = (re, to, why) => { const n = s.replace(re, to); if (n !== s) { s = trim(n); notes.push(why); } };
+  rep(/\s*(?:,\s*)?(?:&|and)\s+(?:Anor|Ors|Others?|Another)\b\.?$/i, '', 'Removed “& Anor / Ors”: cite only the first plaintiff and first defendant (rule 2.1.1).');
+  rep(/\bProprietary\b/g, 'Pty', '“Proprietary” abbreviated to “Pty” (rule 2.1.2).');
+  rep(/\bLimited\b/g, 'Ltd', '“Limited” abbreviated to “Ltd” (rule 2.1.2).');
+  rep(/\bIncorporated\b/g, 'Inc', '“Incorporated” abbreviated to “Inc” (rule 2.1.2).');
+  rep(/\bCompany\b/g, 'Co', '“Company” abbreviated to “Co” (rule 2.1.2).');
+  rep(/\(in liquidation\)/gi, '(in liq)', '“(in liquidation)” abbreviated to “(in liq)” (rule 2.1.2).');
+  rep(/\(administrator appointed\)/gi, '(admin apptd)', 'Abbreviated “(administrator appointed)” (rule 2.1.2).');
+  rep(/\b(Pty|Ltd|Co|Inc)\./g, '$1', 'Removed full stops from abbreviations (rule 1.6.1).');
+  rep(/(?:^|\b)(?:The\s+)?(?:Commonwealth of Australia)\b/i, 'Commonwealth', 'Used “Commonwealth” (rule 2.1.3).');
+  rep(/^(?:The\s+)?State of (?=New South Wales|Victoria|Queensland|Western Australia|South Australia|Tasmania)/i, '', 'Used the State’s name only (rule 2.1.3).');
+  rep(/^(?:In re|In the matter of)\b/i, 'Re', 'Used “Re” (rule 2.1.8).');
+  rep(/\bEx Parte\b|\bex-parte\b/g, 'Ex parte', '“Ex parte” is not abbreviated and “parte” is lower case (rule 2.1.9).');
+  if (pos === 1) rep(/^(?:Regina|Rex|The Queen|The King|The Crown)$/i, 'R', 'The Crown as first-named party is written “R” (rule 2.1.4).');
+  if (pos === 2) {
+    rep(/^(?:Regina|The Crown)$/i, 'The Queen', 'The Crown as respondent is written “The Queen” / “The King” (rule 2.1.4).');
+    rep(/^Rex$/i, 'The King', 'The Crown as respondent is written “The Queen” / “The King” (rule 2.1.4).');
+  }
+  if (/attorney[- ]general/i.test(s) && !/A-G/.test(s)) notes.push('Attorney-General: write “A-G” in footnotes followed by the jurisdiction, e.g. A-G (Vic) (rule 2.1.7).');
+  if (/director of public prosecutions/i.test(s)) notes.push('Director of Public Prosecutions: write “DPP” in footnotes followed by the jurisdiction, e.g. DPP (Vic) (rule 2.1.7).');
+  return { s, notes };
+}
+function caseNumber(n) {
+  n = trim(n).replace(/^no\.?s?\s*/i, ''); if (!n) return '';
+  return /,|\band\b/i.test(n) ? '[Nos ' + n.replace(/\s*,\s*/g, ', ') + ']' : '[No ' + n + ']';
+}
+function caseName(V) {
+  const a = tidyParty(V.p1, 1), b = tidyParty(V.p2, 2);
+  let name = a.s + (b.s ? ' v ' + b.s : '');
+  const num = caseNumber(V.num); if (num && name) name += ' ' + num;
+  return { name, notes: a.notes.concat(b.notes), p1: a.s, p2: b.s };
+}
+function defaultCaseShort(cn) {
+  if (cn.p1 === 'R' && cn.p2) return cn.p2.replace(/^The /, '');
+  return cn.p1.replace(/\s+(Pty|Ltd|Inc|Co)\b.*$/, '').replace(/\s+/g, ' ').trim();
+}
+function suffixOpen(s) { return s; }
+
+/* ---- Tables ---- */
+const SERIES = [
+ ['CLR','Commonwealth Law Reports (High Court)','authorised'],['FCR','Federal Court Reports','authorised'],
+ ['VR','Victorian Reports','authorised'],['NSWLR','New South Wales Law Reports','authorised'],
+ ['Qd R','Queensland Reports','authorised'],['SASR','South Australian State Reports','authorised'],
+ ['WAR','Western Australian Reports','authorised'],['Tas R','Tasmanian Reports','authorised'],
+ ['ACTLR','ACT Law Reports','authorised'],['NTLR','Northern Territory Law Reports','authorised'],
+ ['ALR','Australian Law Reports','generalist'],['ALJR','Australian Law Journal Reports','generalist'],
+ ['FLR','Federal Law Reports','generalist'],['Fam LR','Family Law Reports','generalist'],['ACTR','ACT Reports','generalist'],
+ ['A Crim R','Australian Criminal Reports','subject'],['ACSR','Australian Company Securities Reports','subject'],
+ ['IR','Industrial Reports','subject'],['IPR','Intellectual Property Reports','subject'],['LGERA','Local Government and Environmental Reports of Australia','subject'],
+ ['ATPR','Australian Trade Practices Reports (CCH)','subject']];
+const COURTS = [
+ ['HCA','High Court of Australia',1998],['HCASL','High Court — special leave dispositions',2008],
+ ['FCA','Federal Court of Australia',1999],['FCAFC','Federal Court — Full Court',2002],
+ ['FamCA','Family Court of Australia',1998],['FamCAFC','Family Court — Full Court',2008],
+ ['ACTSC','Supreme Court of the ACT',1998],['ACTCA','ACT Court of Appeal',2002],
+ ['NSWSC','Supreme Court of NSW',1999],['NSWCA','NSW Court of Appeal',1999],['NSWCCA','NSW Court of Criminal Appeal',1999],
+ ['NTSC','Supreme Court of the NT',1999],['NTCA','NT Court of Appeal',2000],['NTCCA','NT Court of Criminal Appeal',2000],
+ ['QSC','Supreme Court of Queensland',1998],['QCA','Queensland Court of Appeal',1998],
+ ['SASC','Supreme Court of South Australia',1999],['SASCFC','Supreme Court of SA — Full Court',2010],
+ ['TASSC','Supreme Court of Tasmania',1999],['TASCCA','Tasmanian Court of Criminal Appeal',2010],['TASFC','Supreme Court of Tasmania — Full Court',2010],
+ ['VSC','Supreme Court of Victoria',1998],['VSCA','Victorian Court of Appeal',1998],
+ ['WASC','Supreme Court of WA',1999],['WASCA','WA Court of Appeal',1999]];
+const JURIS = [['Cth','Commonwealth'],['ACT','Australian Capital Territory'],['NSW','New South Wales'],['NT','Northern Territory'],['Qld','Queensland'],['SA','South Australia'],['Tas','Tasmania'],['Vic','Victoria'],['WA','Western Australia']];
+const DESIG = [['s','section'],['pt','part'],['div','division'],['sub-div','subdivision'],['ch','chapter'],['cl','clause'],['sub-cl','sub-clause'],['sch','schedule'],['art','article'],['para','paragraph'],['sub-para','sub-paragraph'],['app','appendix'],['item','item'],['reg','regulation'],['sub-reg','sub-regulation'],['r','rule'],['sub-r','sub-rule'],['ord','order']];
+const PLURAL = { s:'ss', pt:'pts', div:'divs', 'sub-div':'sub-divs', ch:'chs', cl:'cls', 'sub-cl':'sub-cls', sch:'schs', art:'arts', para:'paras', 'sub-para':'sub-paras', app:'apps', item:'items', reg:'regs', 'sub-reg':'sub-regs', r:'rr', 'sub-r':'sub-rr', ord:'ords' };
+
+/* ---- Legislation pinpoints (rules 3.1.4-3.1.5) ---- */
+function legValue(v) {
+  v = trim(v).replace(/\s+to\s+/g, '–').replace(/\s+[-–—]\s+/g, '–').replace(/(\w)\s+\(/g, '$1(');
+  return v.replace(/(?<![\w.])(\d+)–(\d+)(?![\w.])/g, (m, a, b) => shortenSpan(a, b));
+}
+function legPin(rows) {
+  const parts = [], notes = [];
+  (rows || []).forEach(r => {
+    let v = trim(r.n); if (!v) return;
+    if (r.d === 's') v = v.replace(/^(?:ss?|sec(?:tion)?s?)\.?\s*/i, '');
+    v = legValue(v);
+    const multi = /,|–/.test(v);
+    if (/-/.test(v)) notes.push('“' + v + '” contains a hyphen, which is kept as part of one number (as in s 20-110). To cite a span, type “to” or an en dash (–), e.g. 5 to 9.');
+    parts.push((multi ? PLURAL[r.d] : r.d) + ' ' + esc(v));
+  });
+  return { s: parts.join(' '), notes };
+}
+function legTitle(raw, year, jur) {
+  let t = trim(raw), notes = [];
+  const re = new RegExp('\\s*\\(?(' + JURIS.map(j => j[0]).join('|') + ')\\)?$');
+  const t0 = t;
+  t = t.replace(re, '').replace(/\s+(1[6-9]\d\d|20\d\d)$/, '').trim();
+  if (t !== t0) notes.push('Year and jurisdiction are added for you, so they were removed from the title field (rules 3.1.2–3.1.3).');
+  return { t, notes };
+}
+
+/* ---- Builders ---- */
+const B = {};
+
+B.caseReported = {
+  title: 'Reported case',
+  rules: ['2.1.1','2.1.2','2.2.1','2.2.2','2.2.3','2.2.4','2.2.5','2.2.7'],
+  sample: { p1:'Murphy', p2:'Overton Investments Pty Ltd', ystyle:'round', year:'2004', vol:'216', series:'CLR', start:'388', pages:'402', paras:'29' },
+  build(V) {
+    const cn = caseName(V), w = [...cn.notes.map(t => ['note', t])];
+    if (!cn.p1) w.push(['check', 'Enter at least the first party’s name.']);
+    const ser = trim(V.series), info = SERIES.find(s => s[0].toLowerCase() === ser.toLowerCase());
+    let cite = '';
+    const yr = trim(V.year), vol = trim(V.vol), start = trim(V.start);
+    if (V.ystyle === 'square') cite = '[' + esc(yr) + '] ' + (vol ? esc(vol) + ' ' : '');
+    else cite = '(' + esc(yr) + ') ' + esc(vol) + ' ';
+    cite += esc(info ? info[0] : ser) + ' ' + esc(start);
+    if (V.ystyle !== 'square' && !vol) w.push(['check', 'A year in round brackets needs a volume number (rule 2.2.1). If the volumes are organised by year, choose “square brackets”.']);
+    if (info && info[2] !== 'authorised') w.push(['check', info[0] + ' is not an authorised series. If the case is also in an authorised report (such as CLR or FCR), cite that one instead (rule 2.2.2).']);
+    if (info && ['CLR','FCR','ALR','ALJR'].includes(info[0]) && V.ystyle === 'square') w.push(['check', info[0] + ' volumes are numbered, so the year normally goes in round brackets.']);
+    if (info && ['NSWLR','Qd R'].includes(info[0]) && V.ystyle === 'round') w.push(['check', info[0] + ' is organised by year, so the year normally goes in square brackets.']);
+    if (!info && ser) w.push(['note', 'Series not in the short list. Check appendix A for the correct abbreviation (rule 2.2.3).']);
+    const pin = pinCase(V.pages, V.paras, V.judge);
+    const court = trim(V.court) ? ' (' + esc(trim(V.court)) + ')' : '';
+    const short = trim(V.short) ? ' (‘' + it(trim(V.short)) + '’)' : '';
+    const body = cite + pin + court + short;
+    const html = V.omit ? body : (it(cn.name) + ' ' + body);
+    if (V.omit) w.push(['note', 'The case name is left out because it appears in your sentence. Use the full name in the text (rule 2.1.15).']);
+    return { html, warns: w };
+  },
+  sub(V) { const cn = caseName(V); return { label: it(trim(V.short) || defaultCaseShort(cn)), needShort: true, pinHint: 'e.g. 109 (Gibbs CJ)' }; }
+};
+
+B.caseMNC = {
+  title: 'Case with a neutral citation',
+  rules: ['2.1.1','2.3.1','2.2.2','2.4.1'],
+  sample: { p1:'Re Culleton', p2:'', num:'2', year:'2017', court:'HCA', jno:'4', paras:'57', judge:'Nettle J' },
+  build(V) {
+    const cn = caseName(V), w = [...cn.notes.map(t => ['note', t])];
+    if (!cn.p1) w.push(['check', 'Enter at least the first party’s name.']);
+    const c = trim(V.court), info = COURTS.find(x => x[0].toLowerCase() === c.toLowerCase());
+    if (info && +V.year && +V.year < info[2]) w.push(['check', info[0] + ' numbers were only allocated by the court from ' + info[2] + '. For earlier decisions, cite as an unreported case without a neutral citation (rule 2.3.1).']);
+    if (!info && c) w.push(['note', 'Court identifier not in the short list. Check appendix B (rule 2.3.1).']);
+    w.push(['check', 'If this judgment also appears in a law report (for example CLR or FCR), cite the report instead (rule 2.2.2).']);
+    const pin = pinCase('', V.paras, V.judge);
+    const short = trim(V.short) ? ' (‘' + it(trim(V.short)) + '’)' : '';
+    const body = '[' + esc(trim(V.year)) + '] ' + esc(info ? info[0] : c) + ' ' + esc(trim(V.jno)) + pin + short;
+    return { html: it(cn.name) + ' ' + body, warns: w };
+  },
+  sub(V) { const cn = caseName(V); return { label: it(trim(V.short) || defaultCaseShort(cn)), needShort: true, pinHint: 'e.g. [57] (Nettle J)' }; }
+};
+
+B.caseUnrep = {
+  title: 'Unreported case, no neutral citation',
+  rules: ['2.1.1','2.3.2','2.4.1'],
+  sample: { p1:'Barton', p2:'Chibber', court:'Supreme Court of Victoria', judge:'Hampel J', date:'29 June 1989', pages:'3' },
+  build(V) {
+    const cn = caseName(V), w = [...cn.notes.map(t => ['note', t])];
+    if (!cn.p1) w.push(['check', 'Enter at least the first party’s name.']);
+    w.push(['check', 'Cite as unreported only if there is no law report and no court-allocated neutral citation (rule 2.2.2).']);
+    const inner = [trim(V.court), trim(V.judge), trim(V.date)].filter(Boolean).map(esc).join(', ');
+    const pg = spanList(V.pages), pr = parasFmt(V.paras);
+    const pin = (pg || pr) ? ' ' + [esc(pg), pr].filter(Boolean).join(' ') : '';
+    const short = trim(V.short) ? ' (‘' + it(trim(V.short)) + '’)' : '';
+    return { html: it(cn.name) + ' (' + inner + ')' + pin + short, warns: w };
+  },
+  sub(V) { const cn = caseName(V); return { label: it(trim(V.short) || defaultCaseShort(cn)), needShort: true, pinHint: 'e.g. 77–8' }; }
+};
+
+B.legislation = {
+  title: 'Legislation',
+  rules: ['3.1.1','3.1.2','3.1.3','3.1.4','3.1.5'],
+  sample: { kind:'act', title:'Competition and Consumer Act', year:'2010', jur:'Cth', rows:[{ d:'s', n:'18' }] },
+  build(V) {
+    const kind = V.kind || 'act', w = [];
+    const lt = legTitle(V.title); lt.notes.forEach(t => w.push(['note', t]));
+    if (!lt.t) w.push(['check', 'Enter the short title of the Act, Bill or regulation.']);
+    if (!trim(V.year)) w.push(['check', 'Enter the year the Act was originally passed (rule 3.1.2).']);
+    const head = lt.t + (trim(V.year) ? ' ' + trim(V.year) : '');
+    const jur = V.jur ? ' (' + esc(V.jur) + ')' : '';
+    let h = (kind === 'bill' ? esc(head) : it(head)) + jur;
+    const pin = legPin(V.rows); pin.notes.forEach(t => w.push(['note', t]));
+    if (pin.s) h += ' ' + pin.s;
+    if (trim(V.defTerm)) {
+      h += ' (definition of ‘' + esc(trim(V.defTerm)) + '’' + (trim(V.defPara) ? ' para ' + esc(trim(V.defPara)) : '') + ')';
+      w.push(['note', 'Unnumbered definitions are cited this way (rule 3.1.6). If the definitions are numbered, cite them as ordinary sections instead.']);
+    }
+    if (trim(V.short)) h += ' (‘' + it(trim(V.short)) + '’)';
+    if (kind === 'bill') w.push(['note', 'Bills are cited like Acts, but the title is not italicised (rule 3.2). Clause is the usual pinpoint.']);
+    if (kind === 'deleg') w.push(['note', 'Delegated legislation is cited like an Act (rule 3.4). Use reg, r or ord as the pinpoint.']);
+    w.push(['note', 'If you cite Acts from several jurisdictions in one footnote, put the Commonwealth first, then the others alphabetically by jurisdiction (rule 3.3).']);
+    return { html: h, warns: w };
+  },
+  sub(V) { const lt = legTitle(V.title); return { label: it(trim(V.short) || lt.t), needShort: true, pinHint: 'e.g. s 5(2)' }; }
+};
+
+B.journal = {
+  title: 'Journal article',
+  rules: ['4.1.1','4.1.2','5.2','5.3','5.4','5.5','5.6','5.7'],
+  sample: { authors:['Harold Luntz'], title:'A Personal Journey through the Law of Torts', ystyle:'round', year:'2005', vol:'27', issue:'3', journal:'Sydney Law Review', form:'print', start:'393', pin:'400' },
+  build(V) {
+    const w = [];
+    let au;
+    if (V.noauthor) { au = { s: esc(trim(V.untype) || 'Comment'), count: 0, raw: [], notes: [] }; w.push(['note', 'For unsigned articles the type of article (such as Comment or Note) replaces the author’s name (rule 5.1).']); }
+    else au = nameList(V.authors);
+    au.notes.forEach(t => w.push(['note', t]));
+    if (!V.noauthor && !au.count) w.push(['check', 'Enter at least one author.']);
+    let title = trim(V.title).replace(/^[‘'"“]+|[’'"”]+$/g, '');
+    if (!title) w.push(['check', 'Enter the article title.']);
+    const parts = trim(V.part) ? ' (Pt ' + esc(trim(V.part)) + ')' : '';
+    const yr = trim(V.year), vol = trim(V.vol), iss = trim(V.issue);
+    let y;
+    if (V.ystyle === 'square') {
+      y = '[' + esc(yr) + ']' + (iss ? ' (' + esc(iss) + ')' : '');
+      if (vol) w.push(['check', 'Journals organised by year do not have a volume number in the citation. Clear the volume, or choose round brackets for the year (rule 5.3).']);
+    } else {
+      y = '(' + esc(yr) + ')' + (vol ? ' ' + esc(vol) : '');
+      if (iss) y += /^\d+(?:[–-]\d+)?$/.test(iss) ? '(' + esc(iss.replace('-', '–')) + ')' : ' (' + esc(iss) + ')';
+      if (!vol) w.push(['check', 'A year in round brackets normally comes with a volume number (rule 5.3). If the journal is organised by year, choose square brackets.']);
+      else if (!iss) w.push(['check', 'Include the issue number as well as the volume where the journal has one, e.g. 27(3) (rule 5.4).']);
+    }
+    const jn = trim(V.journal).replace(/^the\s+/i, '');
+    if (/^the\s+/i.test(trim(V.journal))) w.push(['note', '“The” is dropped from the start of the journal title (rule 5.5).']);
+    if (/^[A-Z]{2,6}$/.test(jn)) w.push(['check', 'Journal titles are written in full, not abbreviated (rule 5.5).']);
+    let st = '';
+    const form = V.form || 'print';
+    if (form === 'forthcoming') st = ' (forthcoming)';
+    else if (form === 'advance') st = ' (advance)';
+    else if (form === 'online') st = trim(V.start) ? ' ' + esc(trim(V.start)) + (trim(V.range) ? ':' + esc(spanList(trim(V.range))) : '') : '';
+    else st = trim(V.start) ? ' ' + esc(trim(V.start)) : '';
+    if (!st && (form === 'print' || form === 'online')) w.push(['check', form === 'online' ? 'Enter the article number or identifier if the journal has one (rule 5.10).' : 'Enter the starting page of the article (rule 5.6).']);
+    const pin = trim(V.pin) ? ', ' + esc(spanList(V.pin)) : '';
+    const html = au.s + ', ‘' + mk(title) + '’' + parts + ' ' + y + ' ' + it(jn) + st + pin;
+    return { html, warns: w };
+  },
+  sub(V) { return { label: authorShort(V), needShort: false, pinHint: 'e.g. 400' }; }
+};
+
+function authorShort(V) {
+  if (V.noauthor) return mk(trim(V.title)).slice(0, 60);
+  const au = nameList(V.authors), sn = au.raw.map(surname);
+  if (!sn.length) return '';
+  if (sn.length === 1) return esc(sn[0]);
+  if (sn.length === 2) return esc(sn[0]) + ' and ' + esc(sn[1]);
+  if (sn.length === 3) return esc(sn[0]) + ', ' + esc(sn[1]) + ' and ' + esc(sn[2]);
+  return esc(sn[0]) + ' et al';
+}
+
+function bookTail(V, w) {
+  /* publisher, edition, year -> "(Publisher, 2nd ed, 2014)" */
+  const bits = [];
+  const pub = trim(V.publisher);
+  if (pub) {
+    bits.push(esc(pub));
+    if (/\b(Pty|Ltd|Inc|Co)\b|^The /.test(pub)) w.push(['check', 'Leave out “The” and company status such as Pty or Ltd in the publisher’s name (rule 6.3.1).']);
+  }
+  const ed = trim(V.edition);
+  const edTxt = (ed ? ordinal(ed) + (V.rev ? ' rev ed' : ' ed') : (V.rev ? 'rev ed' : ''));
+  if (edTxt) bits.push(edTxt);
+  if (!trim(V.year)) w.push(['check', 'Enter the year of the edition you are citing (rule 6.3.4).']);
+  bits.push(esc(trim(V.year)).replace(/-/g, '–'));
+  return '(' + bits.join(', ') + ')';
+}
+
+B.book = {
+  title: 'Book',
+  rules: ['4.1.1','4.1.2','4.1.3','6.2','6.3.1','6.3.2','6.3.4','6.4','6.5','6.6.2','6.7'],
+  sample: { role:'author', authors:['Malcolm N Shaw'], title:'International Law', publisher:'Cambridge University Press', edition:'7', year:'2014', pin:'578' },
+  build(V) {
+    const w = [], role = V.role || 'author';
+    let au;
+    if (role === 'body') au = { s: esc(trim(V.body)), count: 1, raw: [trim(V.body)], notes: [] };
+    else au = nameList(V.authors);
+    au.notes.forEach(t => w.push(['note', t]));
+    if (!au.s) w.push(['check', role === 'body' ? 'Enter the name of the organisation.' : 'Enter at least one ' + (role === 'editor' ? 'editor' : 'author') + '.']);
+    let a = au.s;
+    if (role === 'editor') a += ' (' + (au.count > 1 || au.s.includes(' et al') ? 'eds' : 'ed') + ')';
+    if (!trim(V.title)) w.push(['check', 'Enter the book title.']);
+    let h = a + ', ' + it(trim(V.title));
+    if (V.hasEd) { const e = nameList(V.editors); e.notes.forEach(t => w.push(['note', t])); if (e.s) h += ', ed ' + e.s; else w.push(['check', 'Enter the editor’s name.']); }
+    if (V.hasTr) { const t = nameList(V.trans); t.notes.forEach(x => w.push(['note', x])); if (t.s) h += ', tr ' + t.s; else w.push(['check', 'Enter the translator’s name.']); }
+    if (!trim(V.publisher)) w.push(['note', 'A publisher is only included if one appears in the book (rule 6.3.1). Leave it blank for that case, or when the author and publisher are the same.']);
+    h += ' ' + bookTail(V, w);
+    const vol = trim(V.vol); const pin = trim(V.pin) ? esc(spanList(V.pin)) : '';
+    if (vol) h += ' ' + (V.volKind === 'bk' ? 'bk' : 'vol') + ' ' + esc(vol).replace(/\b(?:II|III|IV)\b/g, m => ({ II: 2, III: 3, IV: 4 })[m]) + (pin ? ', ' + pin : '');
+    else if (pin) h += ' ' + pin;
+    if (V.hasTr && trim(V.orig)) h += ' [trans of: ' + it(trim(V.orig)) + (trim(V.origYear) ? ' (' + esc(trim(V.origYear)) + ')' : '') + ']';
+    if (/(^|\s)pp?\.?\s*\d/.test(trim(V.pin))) w.push(['check', 'Do not write “p” or “pp” before page numbers (rule 1.1.6).']);
+    return { html: h, warns: w };
+  },
+  sub(V) {
+    const role = V.role || 'author';
+    let l = role === 'body' ? it(trim(V.title)).replace(/^/, '') : authorShort(V);
+    if (role === 'body') l = esc(trim(V.body));
+    if (role === 'editor') l += ' (' + (nameList(V.authors).count > 1 ? 'eds' : 'ed') + ')';
+    return { label: l, needShort: false, pinHint: 'e.g. 247–8' };
+  }
+};
+
+B.bookChapter = {
+  title: 'Chapter in an edited book',
+  rules: ['6.6.1','4.1.1','4.1.2','4.1.3','6.3.1','6.4'],
+  sample: { authors:['Jeremy Waldron'], title:'Do Judges Reason Morally?', editors:['Grant Huscroft'], btitle:'Expounding the Constitution: Essays in Constitutional Theory', publisher:'Cambridge University Press', year:'2008', start:'38' },
+  build(V) {
+    const w = [];
+    const au = nameList(V.authors); au.notes.forEach(t => w.push(['note', t]));
+    const ed = nameList(V.editors); ed.notes.forEach(t => w.push(['note', t]));
+    if (!au.count) w.push(['check', 'Enter the chapter’s author.']);
+    if (!ed.count) w.push(['check', 'Enter at least one editor of the book.']);
+    const title = trim(V.title).replace(/^[‘'"“]+|[’'"”]+$/g, '');
+    if (!title) w.push(['check', 'Enter the chapter title.']);
+    if (!trim(V.btitle)) w.push(['check', 'Enter the title of the book.']);
+    let h = au.s + ', ‘' + mk(title) + '’ in ' + ed.s + ' (' + (ed.count > 1 || ed.s.includes(' et al') ? 'eds' : 'ed') + '), ' + it(trim(V.btitle)) + ' ' + bookTail(V, w);
+    if (trim(V.start)) h += ' ' + esc(trim(V.start)); else w.push(['check', 'Enter the page on which the chapter starts.']);
+    if (trim(V.pin)) h += ', ' + esc(spanList(V.pin));
+    w.push(['note', 'If you cite several chapters from the same book, give the full details of the book in the first reference to each chapter (rule 6.6.1).']);
+    return { html: h, warns: w };
+  },
+  sub(V) { return { label: authorShort(V), needShort: false, pinHint: 'e.g. 122' }; }
+};
+
+/* ---- Subsequent references (rules 1.4.1, 1.4.3) ---- */
+function subsequent(builderId, V, n, mode, pin) {
+  const b = B[builderId], s = b.sub(V), w = [];
+  const p = trim(pin) ? ' ' + esc(spanList(pin)).replace(/^\s+/, '') : '';
+  if (mode === 'ibid') return { html: 'Ibid' + p, warns: [['note', '“Ibid” can be used only when the footnote immediately before cites this one source and nothing else. If that footnote had a pinpoint and you need none, use a cross-reference instead (rule 1.4.3).']] };
+  if (!trim(n)) w.push(['check', 'Enter the number of the footnote where the source is first cited in full.']);
+  if (s.needShort && !trim(V.short)) w.push(['check', 'This source type needs a short title introduced in the first citation, e.g. (‘Short Title’). Fill in the short title field above to add it (rule 1.4.4).']);
+  return { html: s.label + ' (n ' + esc(trim(n) || 'X') + ')' + p, warns: w };
+}
+
+/* ===== Manual index (generated from the PDF bookmarks; page = printed page) ===== */
+const IDX = [["1","General Rules",1,1],["1.1","General Format of Footnotes",1,2],["1.1.1","When to Footnote",1,3],["1.1.2","The Position of Footnote Numbers",2,3],["1.1.3","Multiple Sources in Footnotes",3,3],["1.1.4","Closing Punctuation in Footnotes",3,3],["1.1.5","Discursive Text in Footnotes",4,3],["1.1.6","Pinpoint References",4,3],["1.1.7","Spans of Pinpoint References",6,3],["1.2","Introductory Signals for Citations",7,2],["1.3","Sources Referring to Other Sources",8,2],["1.4","Subsequent References",9,2],["1.4.1","General Rule",9,3],["1.4.2","References within a Text",10,3],["1.4.3","Ibid",11,3],["1.4.4","Short Titles",12,3],["1.4.5","Abbreviations and Defined Terms",13,3],["1.4.6","Subsequent References within the Same Footnote",14,3],["1.5","Quotations",15,2],["1.5.1","General Rule",15,3],["1.5.2","Introducing Quotations",17,3],["1.5.3","Ellipses",18,3],["1.5.4","Editing Quotations",18,3],["1.5.5","[sic]",19,3],["1.5.6","Closing Punctuation",20,3],["1.5.7","Omitting Citations and Adding Emphasis",21,3],["1.6","Punctuation",22,2],["1.6.1","Full Stops",22,3],["1.6.2","Commas",22,3],["1.6.3","Em-Dashes, En-Dashes, Hyphens and Slashes",23,3],["1.6.4","Parentheses",23,3],["1.6.5","Square Brackets",24,3],["1.7","Capitalisation",24,2],["1.8","Italicisation",26,2],["1.8.1","Italicisation for Emphasis",26,3],["1.8.2","Italicisation of Source Titles",26,3],["1.8.3","Italicisation of Foreign Words",27,3],["1.9","Spelling and Grammar",28,2],["1.9.1","Official Dictionary",28,3],["1.9.2","Official Grammar Guide",28,3],["1.9.3","Inclusive Language",28,3],["1.10","Numbers, Currency and Units",29,2],["1.10.1","Numbers",29,3],["1.10.2","Currency",30,3],["1.10.3","Units",30,3],["1.11","Dates and Time",31,2],["1.11.1","Full Date",31,3],["1.11.2","Time",31,3],["1.11.3","Point in Time or a Period of Time",32,3],["1.11.4","Spans of Dates and Times",32,3],["1.11.5","Decades and Centuries",33,3],["1.12","Headings and Titles",34,2],["1.12.1","Title and Author",34,3],["1.12.2","Heading Levels",34,3],["1.13","Bibliographies",35,2],["2","Cases",39,1],["2.1","Case Names",39,2],["2.1.1","Parties’ Names — General Rule",39,3],["2.1.2","Business Corporations and Firms",40,3],["2.1.3","The Commonwealth and the States and Territories",41,3],["2.1.4","The Crown",41,3],["2.1.5","Government Entities, Foreign Governments and International Organisations",41,3],["2.1.6","Ministers and Officers of the Commonwealth, States and Territories, and Government Departments",42,3],["2.1.7","Attorneys-General and Directors of Public Prosecutions",43,3],["2.1.8","Re",43,3],["2.1.9","Ex parte",44,3],["2.1.10","ex rel",44,3],["2.1.11","v",45,3],["2.1.12","Admiralty Cases",45,3],["2.1.13","Multiple Proceedings between the Same Parties",46,3],["2.1.14","Shortened and Popular Case Names and Subsequent References",46,3],["2.1.15","Omitting the Case Name",48,3],["2.2","Reported Decisions",49,2],["2.2.1","Year and Volume",49,3],["2.2.2","Law Report Series",50,3],["2.2.3","Abbreviations for Report Series",51,3],["2.2.4","Starting Page",52,3],["2.2.5","Pinpoint References",52,3],["2.2.6","Identifying the Court",53,3],["2.2.7","Parallel Citations",54,3],["2.3","Unreported Decisions",54,2],["2.3.1","Decisions with a Medium Neutral Citation",54,3],["2.3.2","Decisions without a Medium Neutral Citation",56,3],["2.3.3","Proceedings",57,3],["2.3.4","Court Orders",57,3],["2.4","Identifying Judicial Officers and Counsel",58,2],["2.4.1","Identifying Judicial Officers",58,3],["2.4.2","Agreement or Dissent",60,3],["2.4.3","Joint and Separate Judgments",61,3],["2.4.4","Statements Made during Argument",61,3],["2.4.5","References to Two or More Judicial Officers",62,3],["2.5","Case History",62,2],["2.6","Quasi-Judicial Decisions",63,2],["2.6.1","Administrative Decisions",63,3],["2.6.2","Arbitration",64,3],["2.7","Transcripts of Proceedings",65,2],["2.7.1","General Rule",65,3],["2.7.2","High Court of Australia from July 2003",65,3],["2.8","Submissions in Cases",66,2],["3","Legislative Materials",67,1],["3.1","Statutes (Acts of Parliament)",67,2],["3.1.1","Title",67,3],["3.1.2","Year",68,3],["3.1.3","Jurisdiction",68,3],["3.1.4","Pinpoint References",69,3],["3.1.5","Multiple Pinpoint References",71,3],["3.1.6","Definitions",72,3],["3.1.7","Individual Parts of Legislative Materials",73,3],["3.2","Bills",74,2],["3.3","Order of Parallel Australian Statutes and Bills",74,2],["3.4","Delegated Legislation",75,2],["3.5","Short Title and Subsequent References",75,2],["3.6","Australian Constitutions",76,2],["3.7","Explanatory Memoranda, Statements and Notes",77,2],["3.8","Legislative History: Enactments, Amendments, Repeals and Insertions",78,2],["3.9","Quasi-Legislative Materials",79,2],["3.9.1","Gazettes",79,3],["3.9.2","Orders and Rulings of Government Instrumentalities and Officers (ASIC Class Orders, Taxation Rulings, etc)",79,3],["3.9.3","Legislation Delegated to Non-Government Entities (ASX Listing Rules, Professional Conduct Rules, etc)",80,3],["3.9.4","Court Practice Directions and Practice Notes",81,3],["4","General Rules for Citing Secondary Sources",83,1],["4.1","Author",83,2],["4.1.1","General Rule",83,3],["4.1.2","Multiple Authors",84,3],["4.1.3","Editors",84,3],["4.1.4","Publications Authored by a Body",85,3],["4.1.5","Judicial Officers",86,3],["4.2","Title",88,2],["4.3","Short Title and Subsequent References",89,2],["4.4","Uniform Resource Locator (‘URL’)",90,2],["4.5","Archived Sources",90,2],["5","Journal Articles",91,1],["5.1","Author",91,2],["5.2","Title",91,2],["5.3","Year",92,2],["5.4","Volume and Issue",92,2],["5.5","Journal",93,2],["5.6","Starting Page",94,2],["5.7","Pinpoint References",94,2],["5.8","Articles Published in Parts",94,2],["5.9","Symposia",95,2],["5.10","Articles Published in Online Journals",96,2],["5.11","Forthcoming and Advance Journal Articles",97,2],["6","Books",98,1],["6.1","Author",98,2],["6.2","Title",98,2],["6.3","Publication Details",99,2],["6.3.1","Publisher",99,3],["6.3.2","Edition Number",100,3],["6.3.3","Revised Editions",101,3],["6.3.4","Publication Year",101,3],["6.4","Pinpoint References",102,2],["6.5","Multi-Volume Books",102,2],["6.6","Edited Books",103,2],["6.6.1","Chapters in Edited Books",103,3],["6.6.2","Books with an Author and Editor",104,3],["6.7","Translated Books",104,2],["6.8","Forthcoming Books",105,2],["6.9","Audiobooks",105,2],["7","Other Sources",106,1],["7.1","Reports and Similar Documents",106,2],["7.1.1","General Rule",106,3],["7.1.2","Parliamentary Papers, Committee Reports, Bills Digests and Alert Digests",107,3],["7.1.3","Royal Commission Reports",108,3],["7.1.4","Law Reform Commission Publications",108,3],["7.1.5","Australian Bureau of Statistics (‘ABS’) Materials",109,3],["7.2","Research Papers, Theses and Similar Documents",110,2],["7.2.1","General Rule",110,3],["7.2.2","Research Papers and Working Papers",111,3],["7.2.3","Parliamentary Research Papers, Notes and Briefs",111,3],["7.2.4","Conference Papers and Similar Documents",112,3],["7.2.5","Theses and Dissertations",112,3],["7.3","Speeches",113,2],["7.4","Press and Media Releases",114,2],["7.5","Other Parliamentary Materials",115,2],["7.5.1","Parliamentary Debates",115,3],["7.5.2","Written Submissions to Government and Parliamentary Inquiries, Committees and Agencies",115,3],["7.5.3","Evidence to Parliamentary Committee",117,3],["7.5.4","Australian Constitutional Convention Debates",117,3],["7.6","Dictionaries",118,2],["7.7","Legal Encyclopedias",119,2],["7.8","Looseleaf Services",120,2],["7.9","Intellectual Property (‘IP’) Materials",121,2],["7.10","Constitutive Documents of a Corporation",122,2],["7.11","Newspaper Articles",123,2],["7.11.1","Printed Newspapers",123,3],["7.11.2","Electronic Newspapers",124,3],["7.11.3","Periodicals, Newsletters and Magazines",124,3],["7.11.4","Unsigned and Untitled Articles and Editorials",125,3],["7.12","Written Correspondence",125,2],["7.13","Interviews and Similar Formats",126,2],["7.14","Film, Television and Other Media",127,2],["7.14.1","General Rule",127,3],["7.14.2","Films and Audiovisual Recordings",127,3],["7.14.3","Television Series",128,3],["7.14.4","Radio Segments and Podcasts",129,3],["7.15","Internet Materials",130,2],["7.16","Social Media Posts",131,2],["8","Treaties",133,1],["8.1","Treaty Title",133,2],["8.2","Parties’ Names",134,2],["8.3","Date Opened for Signature or Signed and Date of Entry into Force",135,2],["8.3.1","Opened for Signature (Open Multilateral Treaties)",135,3],["8.3.2","Signed by All Parties (Closed Multilateral or Bilateral Treaties)",136,3],["8.3.3","Treaties Not Yet in Force",136,3],["8.4","Treaty Series",137,2],["8.5","Reservations or Declarations to Articles of a Treaty",139,2],["8.6","Memoranda of Understanding",139,2],["8.7","Pinpoint Reference",140,2],["8.8","Short Title and Subsequent References",141,2],["9","United Nations Materials",142,1],["9.1","Constitutive Document",142,2],["9.2","Official Documents of the United Nations",142,2],["9.2.1","Author",144,3],["9.2.2","Title",144,3],["9.2.3","Resolution and Decision Number",144,3],["9.2.4","Official Records",145,3],["9.2.5","Committee Number",145,3],["9.2.6","Session (and Part) Number",146,3],["9.2.7","Meeting Number",146,3],["9.2.8","Agenda Item",147,3],["9.2.9","Supplement",147,3],["9.2.10","UN Document Number",148,3],["9.2.11","Full Date",151,3],["9.2.12","Annex",151,3],["9.2.13","Pinpoint References",152,3],["9.2.14","Documents of Multiple Organs",154,3],["9.3","Individual Communications to UN Treaty Committees",154,2],["9.3.1","Decisions of UN Treaty Committees",154,3],["9.3.2","Parties’ Communications and Submissions",155,3],["9.4","United Nations Yearbooks",155,2],["9.5","Short Title and Subsequent References",157,2],["9.6","Commonly Cited Documents",158,2],["10","International Court of Justice and Permanent Court of International Justice",159,1],["10.1","Constitutive and Basic Documents",159,2],["10.2","Reported Decisions",159,2],["10.2.1","Case Name",160,3],["10.2.2","Parties’ Names or Advisory Opinion",160,3],["10.2.3","Phase",161,3],["10.2.4","Year",162,3],["10.2.5","Report Series and Series Letter",163,3],["10.2.6","Starting Page and Case Number",163,3],["10.2.7","Pinpoint References",164,3],["10.2.8","Identifying Judges",165,3],["10.3","Reported Pleadings or Other Documents Originating in ICJ or PCIJ Proceedings",166,2],["10.4","Unreported Materials",167,2],["10.4.1","Decisions",167,3],["10.4.2","Pleadings and Other Documents",168,3],["10.5","Short Title and Subsequent References",169,2],["11","International Arbitral and Tribunal Decisions",170,1],["11.1","State–State Decisions",170,2],["11.1.1","Reported Decisions",170,3],["11.1.2","Unreported Decisions",171,3],["11.2","Individual–State Decisions",172,2],["11.2.1","Reported Decisions",172,3],["11.2.2","Unreported Decisions",174,3],["11.3","Short Title and Subsequent References",175,2],["12","International Criminal Tribunals and Courts",176,1],["12.1","Basic Documents",176,2],["12.1.1","Constitutive Documents",176,3],["12.1.2","Rules",177,3],["12.2","Cases",178,2],["12.2.1","Parties’ Names",178,3],["12.2.2","Phase",179,3],["12.2.3","Court",179,3],["12.2.4","Chamber",180,3],["12.2.5","Case Number",180,3],["12.2.6","Full Date",181,3],["12.2.7","Pinpoint References",181,3],["12.2.8","Identifying Judges",181,3],["12.3","Reports of Cases",182,2],["12.4","Short Title and Subsequent References",183,2],["13","International Economic Materials",184,1],["13.1","World Trade Organization",184,2],["13.1.1","Constitutive and Basic Documents",184,3],["13.1.2","Official WTO Documents",185,3],["13.1.3","WTO Panel, Appellate Body and Arbitration Decisions",187,3],["13.2","General Agreement on Tariffs and Trade",188,2],["13.2.1","Official GATT Documents",188,3],["13.2.2","GATT Panel Reports",190,3],["13.3","Investment and Trade Treaties and Investor–State Arbitration",190,2],["13.4","Short Title and Subsequent References",191,2],["14","Supranational Materials",193,1],["14.1","Constitutive Documents",193,2],["14.2","European Union Materials",194,2],["14.2.1","Official Journal of the European Union",194,3],["14.2.2","Constitutive Treaties of the European Union",196,3],["14.2.3","Courts of the European Union",199,3],["14.3","Council of Europe",201,2],["14.3.1","Basic Documents of the Council of Europe",201,3],["14.3.2","European Court of Human Rights",202,3],["14.3.3","European Commission of Human Rights",204,3],["14.4","Other Supranational Courts and Tribunals",205,2],["14.4.1","Decisions",205,3],["14.4.2","Advisory Opinions",206,3],["14.4.3","Rules of Procedure",207,3],["14.4.4","Pleadings and Other Documents",207,3],["14.5","Documents of Other Supranational Parliaments, Councils, Bodies, etc",208,2],["14.6","Short Title and Subsequent References",210,2],["15","Canada",211,1],["15.1","Cases",211,2],["15.1.1","General Rule",211,3],["15.1.2","Official and Unofficial Report Series",211,3],["15.2","Legislation",212,2],["15.2.1","Title",212,3],["15.2.2","Statute Volume and Jurisdiction",212,3],["15.2.3","Year",214,3],["15.2.4","Chapter",214,3],["15.2.5","Pinpoint References",215,3],["15.3","Constitutions",215,2],["15.3.1","Federal",215,3],["15.3.2","Provincial and Territorial",215,3],["15.4","Delegated Legislation (Regulations)",216,2],["15.4.1","Revised Federal Regulations",216,3],["15.4.2","Unrevised Federal Regulations",216,3],["15.4.3","Provincial and Territorial Regulations",217,3],["15.5","Other",219,2],["16","China",220,1],["16.1","Specific Rules for Chinese Language Materials",220,2],["16.2","Cases",221,2],["16.2.1","General Rule",221,3],["16.2.2","Report Series",222,3],["16.2.3","Unreported Judgments",223,3],["16.3","Legislative Materials",223,2],["16.3.1","Chinese Legislative Acts",223,3],["16.3.2","Constitutions",224,3],["16.4","Chinese Language Secondary Sources",225,2],["16.4.1","General Rules",225,3],["16.4.2","Author Names and Subsequent References",226,3],["17","France",228,1],["17.1","Cases",228,2],["17.2","Legislative Materials",229,2],["17.2.1","Individual Materials",229,3],["17.2.2","Codes",230,3],["17.2.3","Constitution",230,3],["18","Germany",231,1],["18.1","Cases",231,2],["18.2","Legislative Materials",232,2],["18.2.1","Individual Laws",232,3],["18.2.2","Codes",233,3],["18.2.3","Constitution",233,3],["19","Hong Kong",234,1],["19.1","Cases",234,2],["19.2","Legislative Materials",235,2],["19.2.1","Principal and Delegated Legislation",235,3],["19.2.2","Constitution",235,3],["20","Malaysia",236,1],["20.1","Cases",236,2],["20.1.1","Report Series",236,3],["20.1.2","Unreported Cases",237,3],["20.2","Legislative Materials",237,2],["20.2.1","Statutes and Delegated Legislation",237,3],["20.2.2","Constitution",238,3],["21","New Zealand",239,1],["21.1","Cases",239,2],["21.1.1","General Rule",239,3],["21.1.2","Official and Unofficial Report Series",239,3],["21.1.3","Unreported Cases",240,3],["21.1.4","Māori Land Court and Māori Appellate Court",240,3],["21.1.5","Waitangi Tribunal",241,3],["21.2","Legislative Materials",242,2],["21.2.1","Statutes",242,3],["21.2.2","Delegated Legislation",242,3],["21.3","Other",242,2],["22","Singapore",243,1],["22.1","Cases",243,2],["22.1.1","General Rule",243,3],["22.1.2","Report Series",243,3],["22.1.3","Unreported Cases",244,3],["22.2","Legislative Materials",245,2],["22.2.1","Statutes and Subsidiary Legislation",245,3],["22.2.2","Constitutional Documents",246,3],["22.3","Other",246,2],["23","South Africa",247,1],["23.1","Cases",247,2],["23.1.1","General Rule",247,3],["23.1.2","Report Series",248,3],["23.2","Legislative Materials",249,2],["23.2.1","Statutes and Delegated Legislation",249,3],["23.2.2","Constitutions",249,3],["23.3","Truth and Reconciliation Commission",250,2],["24","United Kingdom",251,1],["24.1","Cases",251,2],["24.1.1","General Rule",251,3],["24.1.2","Modern English Reports",251,3],["24.1.3","Nominate Reports",253,3],["24.1.4","Scottish Reports",253,3],["24.1.5","Unreported Cases",254,3],["24.1.6","Identifying Judicial Officers",256,3],["24.2","Legislation",257,2],["24.2.1","Title and Year",257,3],["24.2.2","Jurisdiction",258,3],["24.2.3","Regnal Year and Chapter",258,3],["24.2.4","Pinpoint References",260,3],["24.3","Delegated Legislation",260,2],["24.4","Government Publications",261,2],["24.4.1","Parliamentary Debates",261,3],["24.4.2","Command Papers",262,3],["24.4.3","Parliamentary Papers",262,3],["24.5","Other",263,2],["25","United States of America",264,1],["25.1","Cases",264,2],["25.1.1","Parties’ Names",264,3],["25.1.2","Volume",264,3],["25.1.3","Report Series and Series Number",265,3],["25.1.4","Starting Page and Pinpoint References",266,3],["25.1.5","Jurisdiction and Court Name",266,3],["25.1.5.1","Federal Courts",267,4],["25.1.5.2","State Courts",268,4],["25.1.6","Year",270,3],["25.1.7","Unreported Cases",270,3],["25.1.8","Identifying Judges",271,3],["25.2","Legislation: Code",272,2],["25.2.1","Statute Title and Original Pinpoint",272,3],["25.2.2","Title, Chapter or Volume Number in Code",273,3],["25.2.3","Abbreviated Code Name",274,3],["25.2.4","Pinpoint References",276,3],["25.2.5","Publisher’s Name",277,3],["25.2.6","Year of Code and Supplement",277,3],["25.3","Legislation: Session Laws",279,2],["25.3.1","Statute Title",280,3],["25.3.2","Public Law, Private Law or Chapter Number",280,3],["25.3.3","Original Pinpoint References",281,3],["25.3.4","Volume or Year",281,3],["25.3.5","Abbreviated Session Laws Name",282,3],["25.3.6","Starting Page and Pinpoint References",284,3],["25.3.7","Year",284,3],["25.3.8","Legislative History: Amendments, Repeals and Insertions",284,3],["25.4","Constitutions",285,2],["25.5","Delegated Legislation",285,2],["25.5.1","Federal",285,3],["25.5.2","State",286,3],["25.6","Federal Congressional Materials",286,2],["25.6.1","Debates",286,3],["25.6.2","Bills and Resolutions",287,3],["25.7","Restatements",289,2],["25.8","Other",289,2],["26","Other Foreign Domestic Materials",290,1],["26.1","Translations of Legislation and Decisions",290,2],["26.1.1","Non-English Primary Materials Translated by Author",290,3],["26.1.2","Foreign Primary Materials Consulted in English (Published Translations)",292,3],["26.2","Judicial and Administrative Decisions",293,2],["26.3","Legislative Materials",294,2],["26.4","Other Non-English Language Materials",296,2]];
+const BYNUM = {}; IDX.forEach(r => { BYNUM[r[0]] = r; });
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+
+/* ===== Decision tree ===== */
+const POINTS = {
+ tribunal:{t:'Tribunal and other quasi-judicial decisions', rules:['2.6']},
+ transcript:{t:'Transcripts of proceedings', rules:['2.7']},
+ submission:{t:'Submissions in cases', rules:['2.8']},
+ proceeding:{t:'A proceeding that has no judgment yet', rules:['2.3.3']},
+ order:{t:'A court order outside a judgment', rules:['2.3.4']},
+ judges:{t:'Naming judges and counsel', rules:['2.4','2.4.1']},
+ history:{t:'Case history (appeals, leave to appeal)', rules:['2.5']},
+ foreign:{t:'A case from another country or an international court', rules:['24','21','25','15','10','11','12','14'], note:'Open the chapter for the country or court, then its “Cases” section.'},
+ constitution:{t:'Australian Constitutions', rules:['3.6']},
+ em:{t:'Explanatory memoranda, statements and notes', rules:['3.7']},
+ leghist:{t:'Legislative history: enactments, amendments, repeals', rules:['3.8']},
+ quasileg:{t:'Quasi-legislative materials (e.g. rules, codes, guidelines)', rules:['3.9']},
+ legshort:{t:'Short titles and subsequent references to legislation', rules:['3.5','1.4.4']},
+ legparallel:{t:'Several jurisdictions’ Acts in one footnote', rules:['3.3']},
+ symposium:{t:'A whole symposium in a journal', rules:['5.9']},
+ dict:{t:'Dictionaries', rules:['7.6']},
+ encyc:{t:'Legal encyclopedias', rules:['7.7']},
+ looseleaf:{t:'Looseleaf services', rules:['7.8']},
+ forthbook:{t:'Forthcoming books', rules:['6.8']},
+ audiobook:{t:'Audiobooks', rules:['6.9']},
+ report:{t:'Reports and similar documents', rules:['7.1','4.1.4','4.2']},
+ thesis:{t:'Research papers, theses and similar documents', rules:['7.2']},
+ speech:{t:'Speeches', rules:['7.3']},
+ press:{t:'Press and media releases', rules:['7.4']},
+ parl:{t:'Parliamentary debates and other parliamentary materials', rules:['7.5']},
+ ip:{t:'Intellectual property materials (patents, trade marks)', rules:['7.9']},
+ corp:{t:'Constitutive documents of a corporation', rules:['7.10']},
+ news:{t:'Newspaper, magazine and newsletter articles', rules:['7.11']},
+ letter:{t:'Written correspondence', rules:['7.12']},
+ interview:{t:'Interviews and similar formats', rules:['7.13']},
+ media:{t:'Film, television, radio, podcasts and other media', rules:['7.14']},
+ web:{t:'Websites and other internet materials', rules:['7.15','4.4','4.5']},
+ social:{t:'Social media posts', rules:['7.16']},
+ treaty:{t:'Treaties', rules:['8']},
+ un:{t:'United Nations materials', rules:['9']},
+ intl:{t:'International courts, tribunals and economic materials', rules:['10','11','12','13']},
+ supra:{t:'European Union and other supranational materials', rules:['14']},
+ foreignleg:{t:'Another country’s legislation or secondary sources', rules:['15','16','17','18','19','20','21','22','23','24','25','26'], note:'Each country has its own chapter. Open the chapter and go to its legislation or secondary-source section.'},
+ secondary:{t:'General rules for any secondary source (author, title, URL)', rules:['4.1','4.2','4.3','4.4','4.5']},
+ quotes:{t:'Quotations', rules:['1.5']},
+ punct:{t:'Punctuation, capitalisation and italics', rules:['1.6','1.7','1.8']},
+ numdates:{t:'Numbers, dates and spelling', rules:['1.9','1.10','1.11']},
+ footnotes:{t:'How footnotes are formatted (position, multiple sources, signals)', rules:['1.1','1.2','1.3']},
+ subseq:{t:'Subsequent references, ibid and short titles', rules:['1.4','1.4.1','1.4.3','1.4.4']},
+ biblio:{t:'Bibliographies', rules:['1.13']},
+ headings:{t:'Headings and titles', rules:['1.12']}
+};
+const TREE = {
+ root:{ q:'What are you citing?', help:'Pick the closest match. You can step back at any point.', opts:[
+  {l:'A case', d:'A court decision', go:'case'},
+  {l:'Legislation', d:'Act, Bill, regulation, rules', go:'leg'},
+  {l:'A journal article', d:'Print, online or forthcoming', go:'jour'},
+  {l:'A book or book chapter', d:'Authored, edited or translated', go:'book'},
+  {l:'Something else', d:'Report, website, newspaper, treaty, foreign law', go:'other'},
+  {l:'A general formatting question', d:'Quotations, italics, dates, ibid, bibliography', go:'general'}]},
+ case:{ q:'How was the decision published?', help:'If a law report exists, cite the report even if you found the case online with a neutral citation. The preferred order is authorised report, then other law reports, then neutral citation (rule 2.2.2).', opts:[
+  {l:'In a law report series', d:'For example (2004) 216 CLR 388 or [2009] 1 Qd R 82', build:'caseReported'},
+  {l:'Online with a court-assigned neutral citation', d:'For example [2017] HCA 4, and not in any law report', build:'caseMNC'},
+  {l:'Unreported, with no neutral citation', d:'Cited by court, judge and date', build:'caseUnrep'},
+  {l:'A proceeding or court order, not a judgment', go:'caseProc'},
+  {l:'A tribunal decision, transcript or submission', go:'caseOther'},
+  {l:'A case from outside Australia', point:'foreign'}]},
+ caseProc:{ q:'Which one?', opts:[{l:'A proceeding with no judgment yet', point:'proceeding'},{l:'A court order outside a judgment', point:'order'}]},
+ caseOther:{ q:'Which one?', opts:[{l:'Tribunal or other quasi-judicial decision', point:'tribunal'},{l:'Transcript of proceedings', point:'transcript'},{l:'Submission in a case', point:'submission'}]},
+ leg:{ q:'What kind of legislative material?', opts:[
+  {l:'An Act of Parliament, or part of one', d:'Includes section, part, schedule and definition pinpoints', build:'legislation', pre:{kind:'act'}},
+  {l:'A Bill', build:'legislation', pre:{kind:'bill'}},
+  {l:'Regulations, rules or an order', d:'Delegated legislation', build:'legislation', pre:{kind:'deleg'}},
+  {l:'An Australian Constitution', point:'constitution'},
+  {l:'An explanatory memorandum or statement', point:'em'},
+  {l:'Legislative history, amendments or repeals', point:'leghist'},
+  {l:'Rules, codes or guidelines that are not legislation', point:'quasileg'},
+  {l:'Legislation from another country', point:'foreignleg'}]},
+ jour:{ q:'How is the article published?', opts:[
+  {l:'In a printed journal, or a PDF with page numbers', build:'journal', pre:{form:'print'}},
+  {l:'In an online-only journal with an article number', build:'journal', pre:{form:'online'}},
+  {l:'Accepted but not yet in an issue (forthcoming)', build:'journal', pre:{form:'forthcoming'}},
+  {l:'Published online ahead of an issue (advance)', build:'journal', pre:{form:'advance'}},
+  {l:'A whole symposium, not a single article', point:'symposium'},
+  {l:'A newspaper, magazine or newsletter article', point:'news'}]},
+ book:{ q:'What kind of book source?', opts:[
+  {l:'A whole book', d:'One or more authors, an editor, a translator, or an organisation', build:'book'},
+  {l:'A chapter in an edited book', d:'Chapter author plus the book’s editors', build:'bookChapter'},
+  {l:'A dictionary', point:'dict'},{l:'A legal encyclopedia', point:'encyc'},{l:'A looseleaf service', point:'looseleaf'},
+  {l:'A forthcoming book or an audiobook', go:'bookOther'}]},
+ bookOther:{ q:'Which one?', opts:[{l:'Forthcoming book', point:'forthbook'},{l:'Audiobook', point:'audiobook'}]},
+ other:{ q:'What kind of source?', help:'The prototype builds citations for cases, legislation, journal articles and books. For everything else it takes you to the right part of the manual.', opts:[
+  {l:'Website or internet material', point:'web'},{l:'Report or government document', point:'report'},
+  {l:'Thesis, research paper or working paper', point:'thesis'},{l:'Newspaper or magazine article', point:'news'},
+  {l:'Parliamentary debates and papers', point:'parl'},{l:'Speech, press release or correspondence', go:'otherSpeech'},
+  {l:'Interview, film, TV, podcast or social media', go:'otherMedia'},
+  {l:'Treaty, UN or other international material', go:'otherIntl'},
+  {l:'Law from another country', point:'foreignleg'},
+  {l:'Patent, trade mark or company constitution', go:'otherIP'}]},
+ otherSpeech:{ q:'Which one?', opts:[{l:'Speech',point:'speech'},{l:'Press or media release',point:'press'},{l:'Letter, email or other correspondence',point:'letter'}]},
+ otherMedia:{ q:'Which one?', opts:[{l:'Interview',point:'interview'},{l:'Film, television, radio or podcast',point:'media'},{l:'Social media post',point:'social'}]},
+ otherIntl:{ q:'Which one?', opts:[{l:'Treaty',point:'treaty'},{l:'United Nations document',point:'un'},{l:'ICJ, arbitral, criminal or economic materials',point:'intl'},{l:'European Union or other supranational body',point:'supra'}]},
+ otherIP:{ q:'Which one?', opts:[{l:'Patent, trade mark or other IP material',point:'ip'},{l:'Constitutive document of a company',point:'corp'}]},
+ general:{ q:'What do you need to check?', opts:[
+  {l:'How footnotes work',point:'footnotes'},{l:'Cross-references: ibid, “(n 5)”, short titles',point:'subseq'},
+  {l:'Quotations',point:'quotes'},{l:'Punctuation, capitalisation, italics',point:'punct'},
+  {l:'Numbers, dates, spelling',point:'numdates'},{l:'Bibliography',point:'biblio'},{l:'Headings and titles',point:'headings'},
+  {l:'Author, title and URL rules for any secondary source',point:'secondary'}]}
+};
+
+/* ===== Forms ===== */
+const P1 = [
+ {k:'g', label:'Case name'},
+ {k:'text', id:'p1', label:'First party', ph:'e.g. Murphy', hint:'For a person, the surname only. For an organisation, the full name as in the decision.'},
+ {k:'text', id:'p2', label:'Second party', ph:'e.g. Overton Investments Pty Ltd', hint:'Leave blank for names like Re Smith or The Maria Luisa.'},
+ {k:'text', id:'num', label:'Decision number in the name', ph:'e.g. 2', hint:'Only when the case name itself includes a number such as [No 2].', half:1}];
+const SHORT = (extra) => ({k:'text', id:'short', label:'Short title for later references', ph:'e.g. Tasmanian Dam Case', hint:'Needed if you will cite the source again as “Short Title (n 5)”. ' + (extra||''), sug:true});
+const FORMS = {
+ caseReported:[...P1,
+  {k:'g', label:'Where it was reported'},
+  {k:'select', id:'ystyle', label:'How are the volumes organised?', opts:[['round','By volume number: year in round brackets ( )'],['square','By year: year in square brackets [ ]']], hint:'Check the front of the volume. CLR and FCR use numbered volumes. NSWLR and Qd R use years.'},
+  {k:'text', id:'year', label:'Year', ph:'2004', half:1},
+  {k:'text', id:'vol', label:'Volume', ph:'216', half:1, hint:'Required for round brackets. For square brackets, only if the series has more than one volume a year.'},
+  {k:'text', id:'series', label:'Law report series', ph:'CLR', list:'series', half:1, hint:'Abbreviation from appendix A.'},
+  {k:'text', id:'start', label:'First page of the case', ph:'388', half:1, hint:'Some series use a unique reference (such as ¶93-198) instead.'},
+  {k:'g', label:'Pinpoint (optional)'},
+  {k:'text', id:'pages', label:'Page(s)', ph:'402 or 385-386', half:1, hint:'Spans are shortened for you: 385–6.'},
+  {k:'text', id:'paras', label:'Paragraph(s)', ph:'29 or 18-19', half:1, hint:'Added in square brackets.'},
+  {k:'text', id:'judge', label:'Judge(s)', ph:'Gummow and Hayne JJ', hint:'Use the abbreviations in rule 2.4.1, e.g. CJ, J, JA. Leave out “per”.'},
+  {k:'g', label:'Extras (optional)'},
+  {k:'text', id:'court', label:'Court, if not obvious from the series', ph:'Court of Appeal', hint:'Rule 2.2.6.'},
+  SHORT(),
+  {k:'check', id:'omit', label:'The case name is already in my sentence, so leave it out of the footnote'}],
+ caseMNC:[...P1,
+  {k:'g', label:'Neutral citation'},
+  {k:'text', id:'year', label:'Year', ph:'2017', half:1},
+  {k:'text', id:'court', label:'Court identifier', ph:'HCA', list:'courts', half:1, hint:'The letters printed in the citation, e.g. HCA, FCA, NSWSC.'},
+  {k:'text', id:'jno', label:'Judgment number', ph:'4', half:1},
+  {k:'g', label:'Pinpoint (optional)'},
+  {k:'text', id:'paras', label:'Paragraph(s)', ph:'57 or 4-5', half:1, hint:'Unreported judgments are pinpointed to paragraphs, not pages.'},
+  {k:'text', id:'judge', label:'Judge(s)', ph:'Nettle J', half:1},
+  SHORT()],
+ caseUnrep:[...P1,
+  {k:'g', label:'Judgment details'},
+  {k:'text', id:'court', label:'Court (written in full)', ph:'Supreme Court of Victoria'},
+  {k:'text', id:'judge', label:'Judge(s)', ph:'Hampel J', half:1, hint:'Rule 2.4.1 abbreviations.'},
+  {k:'text', id:'date', label:'Full date of judgment', ph:'29 June 1989', half:1},
+  {k:'g', label:'Pinpoint (optional)'},
+  {k:'text', id:'pages', label:'Page(s) of the judgment', ph:'3', half:1},
+  {k:'text', id:'paras', label:'Paragraph(s)', ph:'', half:1},
+  SHORT()],
+ legislation:[
+  {k:'select', id:'kind', label:'Type', opts:[['act','Act of Parliament'],['bill','Bill'],['deleg','Delegated legislation (regulation, rules, order)']]},
+  {k:'text', id:'title', label:'Short title', ph:'e.g. Competition and Consumer Act', hint:'Without the year or jurisdiction. Include “(No 2)” if it is part of the title.'},
+  {k:'text', id:'year', label:'Year first passed', ph:'2010', half:1, hint:'The original year, even if the section was added later.'},
+  {k:'select', id:'jur', label:'Jurisdiction', opts:JURIS.map(j => [j[0], j[0] + ' (' + j[1] + ')']), half:1},
+  {k:'g', label:'Pinpoint (optional)'},
+  {k:'rows', id:'rows'},
+  {k:'text', id:'defTerm', label:'Defined term, for an unnumbered definition', ph:'e.g. legal practitioner', hint:'Gives “s 3 (definition of ‘legal practitioner’)”. Leave blank otherwise.'},
+  {k:'text', id:'defPara', label:'Paragraph of the definition', ph:'(a)(i)', show:V => !!trim(V.defTerm)},
+  SHORT('For legislation, e.g. ADJR Act.')],
+ journal:[
+  {k:'g', label:'Author and title'},
+  {k:'check', id:'noauthor', label:'The article has no named author'},
+  {k:'people', id:'authors', label:'Author(s)', add:'Add another author', hint:'Type names as on the article. Titles like Dr and Professor are removed for you.', show:V => !V.noauthor},
+  {k:'text', id:'untype', label:'Type of article', ph:'Comment', show:V => !!V.noauthor, hint:'Replaces the author’s name.'},
+  {k:'text', id:'title', label:'Article title', ph:'A Personal Journey through the Law of Torts', hint:'Put *asterisks* around a case name inside the title to italicise it.'},
+  {k:'text', id:'part', label:'Part number, if published in parts', ph:'1', half:1, show:V => V.form !== 'forthcoming' && V.form !== 'advance'},
+  {k:'g', label:'Where it was published'},
+  {k:'select', id:'form', label:'Form of publication', opts:[['print','Printed journal, or a PDF with page numbers'],['online','Online-only journal with an article number'],['forthcoming','Forthcoming'],['advance','Advance (online before the issue)']]},
+  {k:'select', id:'ystyle', label:'How is the journal organised?', opts:[['round','By volume number: year in round brackets ( )'],['square','By year, no volume number: year in square brackets [ ]']], hint:'If the journal has volume numbers, choose the first option.'},
+  {k:'text', id:'year', label:'Year', ph:'2005', half:1},
+  {k:'text', id:'vol', label:'Volume', ph:'27', half:1, show:V => V.ystyle !== 'square'},
+  {k:'text', id:'issue', label:'Issue', ph:'3', half:1, hint:'A number, or a word like Winter or January.'},
+  {k:'text', id:'journal', label:'Journal title, in full', ph:'Sydney Law Review', hint:'No abbreviations and no leading “The”.'},
+  {k:'text', id:'start', label:V => V.form === 'online' ? 'Article number or identifier' : 'First page of the article', ph:'393', half:1, show:V => V.form !== 'forthcoming' && V.form !== 'advance'},
+  {k:'text', id:'range', label:'Page range of the PDF', ph:'1-19', half:1, show:V => V.form === 'online', hint:'Optional. Gives 416:1–19.'},
+  {k:'text', id:'pin', label:'Pinpoint page(s)', ph:'400', half:1, hint:'If you cite the first page, repeat it: 393, 393.'}],
+ book:[
+  {k:'g', label:'Author and title'},
+  {k:'select', id:'role', label:'Who wrote or edited it?', opts:[['author','One or more authors'],['editor','Editor(s) only, no author'],['body','An organisation or government body']]},
+  {k:'people', id:'authors', label:V => V.role === 'editor' ? 'Editor(s)' : 'Author(s)', add:'Add another', hint:'Names as on the title page. Four or more become “First Author et al”.', show:V => V.role !== 'body'},
+  {k:'text', id:'body', label:'Organisation', ph:'Law Institute of Victoria', show:V => V.role === 'body', hint:'Leave out Pty, Ltd and a leading “The”.'},
+  {k:'text', id:'title', label:'Title (and subtitle)', ph:'International Law'},
+  {k:'check', id:'hasEd', label:'It also has an editor (the author is a different person)'},
+  {k:'people', id:'editors', label:'Editor(s)', add:'Add another editor', show:V => !!V.hasEd},
+  {k:'check', id:'hasTr', label:'It is a translation'},
+  {k:'people', id:'trans', label:'Translator(s)', add:'Add another translator', show:V => !!V.hasTr},
+  {k:'text', id:'orig', label:'Original title (optional)', ph:'', half:1, show:V => !!V.hasTr},
+  {k:'text', id:'origYear', label:'Original year', ph:'', half:1, show:V => !!V.hasTr},
+  {k:'g', label:'Publication details'},
+  {k:'text', id:'publisher', label:'Publisher', ph:'Cambridge University Press', hint:'Only if it appears in the book. Skip it when the author is also the publisher.'},
+  {k:'text', id:'edition', label:'Edition number', ph:'7', half:1, hint:'Leave blank for a first edition.'},
+  {k:'check', id:'rev', label:'Revised edition (“rev ed”)'},
+  {k:'text', id:'year', label:'Year of this edition', ph:'2014', half:1, hint:'For several volumes over a span: 1984-88.'},
+  {k:'text', id:'vol', label:'Volume or book number', ph:'', half:1, hint:'Only for multi-volume works. Use Arabic numerals.'},
+  {k:'select', id:'volKind', label:'Called a…', opts:[['vol','volume (vol)'],['bk','book (bk)']], half:1, show:V => !!trim(V.vol)},
+  {k:'text', id:'pin', label:'Pinpoint (optional)', ph:'578, or ch 5, or 9 [2.02]', hint:'Page, chapter (ch), part (pt) or paragraph. No “p”.'}],
+ bookChapter:[
+  {k:'g', label:'Chapter'},
+  {k:'people', id:'authors', label:'Chapter author(s)', add:'Add another author'},
+  {k:'text', id:'title', label:'Chapter title', ph:'Do Judges Reason Morally?'},
+  {k:'g', label:'The book'},
+  {k:'people', id:'editors', label:'Editor(s) of the book', add:'Add another editor'},
+  {k:'text', id:'btitle', label:'Book title', ph:'Expounding the Constitution: Essays in Constitutional Theory'},
+  {k:'text', id:'publisher', label:'Publisher', ph:'Cambridge University Press'},
+  {k:'text', id:'edition', label:'Edition number', ph:'', half:1},
+  {k:'check', id:'rev', label:'Revised edition (“rev ed”)'},
+  {k:'text', id:'year', label:'Year', ph:'2008', half:1},
+  {k:'g', label:'Pages'},
+  {k:'text', id:'start', label:'First page of the chapter', ph:'38', half:1},
+  {k:'text', id:'pin', label:'Pinpoint page(s) (optional)', ph:'42', half:1}]
+};
+const SAMPLE_EXTRA = { people:{} };
+
+/* ===== State ===== */
+const S = { view:'guide', node:'root', path:[], builder:null, point:null, V:{}, example:false, stop:true, subN:'', subMode:'n', subPin:'' };
+const clone = o => JSON.parse(JSON.stringify(o));
+function startBuilder(id, pre) {
+  S.builder = id; S.point = null;
+  S.V = Object.assign(clone(B[id].sample), pre || {}); S.example = true;
+  S.V.ystyle = S.V.ystyle || 'round'; S.V.jur = S.V.jur || 'Cth';
+  if (id === 'legislation' && pre && pre.kind === 'bill') { S.V.title = 'Carbon Pollution Reduction Scheme Bill'; S.V.year = '2009'; S.V.rows = [{d:'cl', n:'83'}]; }
+  if (id === 'legislation' && pre && pre.kind === 'deleg') { S.V.title = 'Migration Regulations'; S.V.year = '1994'; S.V.rows = [{d:'reg', n:'2.01–2.02'}]; }
+  if (id === 'journal' && pre && pre.form === 'online') Object.assign(S.V, { authors:['Azzurra Annunziata','Angela Mariani'], title:'Do Consumers Want More Nutritional and Health Information on Wine Labels?', vol:'8', issue:'7', year:'2016', journal:'Nutrients', start:'416', range:'1-19', pin:'8' });
+  if (id === 'journal' && pre && (pre.form === 'forthcoming' || pre.form === 'advance')) Object.assign(S.V, { authors:['Michael Crommelin'], title:'Powers of the Head of State', year:'2015', vol:'38', issue:'3', journal:'Melbourne University Law Review', start:'', pin:'' });
+}
+function clearForm() {
+  const keep = { kind:S.V.kind, form:S.V.form, ystyle:S.V.ystyle || 'round', jur:S.V.jur, role:S.V.role || 'author', volKind:'vol' };
+  S.V = keep; S.example = false;
+  ['authors','editors','trans'].forEach(k => { S.V[k] = ['']; });
+  S.V.rows = [{ d:'s', n:'' }];
+}
+
+/* ===== Rendering ===== */
+function ruleChip(num) {
+  const r = BYNUM[num]; if (!r) return '';
+  return '<li><span class="rn">' + esc(num) + '</span><span class="rt">' + esc(r[1]) + '</span><span class="pg" title="Printed page number in the Guide">p ' + r[2] + '</span></li>';
+}
+function renderTrail() {
+  const items = S.path.map((p, i) => '<li><button type="button" class="crumb" data-act="back" data-i="' + i + '">' + esc(p.l) + '</button></li>').join('');
+  return '<nav class="trail" aria-label="Your choices so far"><ol><li><button type="button" class="crumb" data-act="back" data-i="-1">Start</button></li>' + items + '</ol></nav>';
+}
+function renderGuide() {
+  let h = renderTrail();
+  if (S.builder) h += renderBuilderShell();
+  else if (S.point) h += renderPoint(POINTS[S.point]);
+  else {
+    const n = TREE[S.node];
+    h += '<section class="q"><h2>' + esc(n.q) + '</h2>' + (n.help ? '<p class="help">' + esc(n.help) + '</p>' : '') + '<div class="opts">' +
+      n.opts.map((o, i) => '<button type="button" class="opt" data-act="pick" data-i="' + i + '"><span class="ol">' + esc(o.l) + '</span>' + (o.d ? '<span class="od">' + esc(o.d) + '</span>' : '') + '<span class="oa">' + (o.build ? 'Build citation' : o.point ? 'Find in manual' : '') + '</span></button>').join('') + '</div></section>';
+  }
+  $('#guide').innerHTML = h;
+  if (S.builder) { fillForm(); updateOut(); }
+}
+function renderPoint(p) {
+  return '<section class="point"><h2>' + esc(p.t) + '</h2><p class="help">' + esc(p.note || 'The prototype does not build this kind of citation yet. These are the sections of the Guide to read.') + '</p><ul class="rules big">' + p.rules.map(ruleChip).join('') + '</ul><p class="fine">Page numbers are the printed page numbers in the Guide. In the PDF, add 25.</p></section>';
+}
+function renderBuilderShell() {
+  const b = B[S.builder];
+  return '<section class="build"><div class="formcol"><h2>' + esc(b.title) + '</h2>' +
+   '<div id="exbanner" class="example" ' + (S.example ? '' : 'hidden') + '><span>An example is loaded so you can see how it works.</span><button type="button" class="link" data-act="clear">Clear and enter your own</button></div>' +
+   '<div id="form"></div></div>' +
+   '<aside class="outcol"><div class="outcard" id="outcard"><h3>Your citation</h3><div id="out" class="cite" tabindex="0"></div>' +
+   '<div class="outbar"><button type="button" class="btn" data-act="copy">Copy citation</button><label class="chk"><input type="checkbox" id="stop"' + (S.stop ? ' checked' : '') + '> Closing full stop</label><span id="toast" class="toast" role="status"></span></div>' +
+   '<ul id="warns" class="warns"></ul></div>' +
+   '<div class="outcard"><h3>Rules behind it</h3><ul class="rules" id="rulesUsed"></ul><p class="fine">Printed page numbers in the Guide. In the PDF, add 25.</p></div>' +
+   '<details class="outcard sub"><summary>Citing it again later?</summary><div class="subform"><div class="field half"><label for="subN">Footnote where it is first cited in full</label><input id="subN" inputmode="numeric" placeholder="e.g. 12" value="' + esc(S.subN) + '"></div>' +
+   '<div class="field half"><label for="subMode">Type of reference</label><select id="subMode"><option value="n"' + (S.subMode === 'n' ? ' selected' : '') + '>Cross-reference: Name (n 12)</option><option value="ibid"' + (S.subMode === 'ibid' ? ' selected' : '') + '>Ibid: the footnote just before</option></select></div>' +
+   '<div class="field"><label for="subPin">Pinpoint for this reference (optional)</label><input id="subPin" placeholder="" value="' + esc(S.subPin) + '"><p class="hint" id="subHint"></p></div>' +
+   '<div id="subOut" class="cite small"></div><ul id="subWarns" class="warns"></ul></div></details></aside></section>';
+}
+function fieldHTML(f) {
+  const V = S.V, lab = typeof f.label === 'function' ? f.label(V) : f.label;
+  const wrap = (inner, extra) => '<div class="field' + (f.half ? ' half' : '') + '" data-fid="' + f.id + '">' + inner + (f.hint ? '<p class="hint">' + esc(f.hint) + '</p>' : '') + (extra || '') + '</div>';
+  if (f.k === 'g') return '<h3 class="grp">' + esc(f.label) + '</h3>';
+  if (f.k === 'text') {
+    const dl = f.list ? ' list="dl-' + f.list + '"' : '';
+    return wrap('<label for="f-' + f.id + '"><span class="lt">' + esc(lab) + '</span>' + (f.sug ? '<button type="button" class="link sug" data-act="sug" data-id="' + f.id + '" hidden></button>' : '') + '</label><input id="f-' + f.id + '" data-f="' + f.id + '" autocomplete="off" spellcheck="false"' + dl + ' placeholder="' + esc(f.ph || '') + '" value="' + esc(V[f.id] || '') + '">');
+  }
+  if (f.k === 'select') return wrap('<label for="f-' + f.id + '">' + esc(lab) + '</label><select id="f-' + f.id + '" data-f="' + f.id + '">' + f.opts.map(o => '<option value="' + esc(o[0]) + '"' + (V[f.id] === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>');
+  if (f.k === 'check') return '<div class="field checkf" data-fid="' + f.id + '"><label class="chk"><input type="checkbox" id="f-' + f.id + '" data-f="' + f.id + '"' + (V[f.id] ? ' checked' : '') + '> ' + esc(lab) + '</label></div>';
+  if (f.k === 'people') {
+    const arr = V[f.id] && V[f.id].length ? V[f.id] : (V[f.id] = ['']);
+    return wrap('<div class="plabel" id="pl-' + f.id + '">' + esc(lab) + '</div>' + arr.map((v, i) => '<div class="prow"><input aria-labelledby="pl-' + f.id + '" data-p="' + f.id + '" data-i="' + i + '" autocomplete="off" spellcheck="false" placeholder="Given name(s) and surname" value="' + esc(v) + '">' + (arr.length > 1 ? '<button type="button" class="x" data-act="prm" data-id="' + f.id + '" data-i="' + i + '" aria-label="Remove">×</button>' : '') + '</div>').join('') + '<button type="button" class="link" data-act="padd" data-id="' + f.id + '">+ ' + esc(f.add) + '</button>');
+  }
+  if (f.k === 'rows') {
+    const rows = V.rows && V.rows.length ? V.rows : (V.rows = [{ d:'s', n:'' }]);
+    return '<div class="field" data-fid="rows"><div class="plabel">Section, part, schedule or other pinpoint</div>' + rows.map((r, i) => '<div class="prow rowp"><select aria-label="Type of pinpoint" data-r="d" data-i="' + i + '">' + DESIG.map(d => '<option value="' + d[0] + '"' + (r.d === d[0] ? ' selected' : '') + '>' + d[0] + ' (' + d[1] + ')</option>').join('') + '</select><input aria-label="Number" data-r="n" data-i="' + i + '" autocomplete="off" spellcheck="false" placeholder="e.g. 18, 31(1) or 5 to 9" value="' + esc(r.n) + '">' + (rows.length > 1 ? '<button type="button" class="x" data-act="rrm" data-i="' + i + '" aria-label="Remove">×</button>' : '') + '</div>').join('') +
+      '<p class="hint">Cite the most specific level. A section number is enough without its part or division. For a span type “to” (5 to 9) and the tool writes ss 5–9. Add a second row for things like pt 3 div 2.</p><button type="button" class="link" data-act="radd">+ Add another level</button></div>';
+  }
+  return '';
+}
+function fillForm() {
+  const fs = FORMS[S.builder];
+  $('#form').innerHTML = fs.map(fieldHTML).join('') +
+    '<datalist id="dl-series">' + SERIES.map(s => '<option value="' + esc(s[0]) + '" label="' + esc(s[1] + (s[2] === 'authorised' ? ' (authorised)' : '')) + '"></option>').join('') + '</datalist>' +
+    '<datalist id="dl-courts">' + COURTS.map(c => '<option value="' + esc(c[0]) + '" label="' + esc(c[1]) + '"></option>').join('') + '</datalist>';
+  applyShow();
+}
+function applyShow() {
+  FORMS[S.builder].forEach(f => {
+    if (f.k === 'g') return;
+    const el = $('[data-fid="' + f.id + '"]'); if (!el) return;
+    el.hidden = f.show ? !f.show(S.V) : false;
+    if (typeof f.label === 'function') { const l = $('.lt, label', el); if (l && f.k === 'text') { const lt = $('.lt', el); if (lt) lt.textContent = f.label(S.V); } else if (f.k === 'people') { const pl = $('.plabel', el); if (pl) pl.textContent = f.label(S.V); } }
+  });
+  // short-title suggestion
+  const sb = $('.sug'); if (sb) {
+    let s = '';
+    try { if (S.builder === 'legislation') s = legTitle(S.V.title).t.replace(/\s+Act$/, '') ; else { const cn = caseName(S.V); s = defaultCaseShort(cn); } } catch (e) {}
+    if (S.builder === 'legislation') s = legTitle(S.V.title).t;
+    sb.textContent = s && trim(S.V.short) !== s ? 'Use “' + s + '”' : ''; sb.hidden = !sb.textContent; sb.dataset.val = s;
+  }
+}
+function currentOut() {
+  const r = B[S.builder].build(S.V);
+  let html = r.html; if (S.stop && !/\.$/.test(html.replace(/<[^>]+>/g, ''))) html += '.';
+  return { html, warns: r.warns };
+}
+function warnsHTML(ws) { return ws.map(w => '<li class="' + w[0] + '"><span class="wt">' + (w[0] === 'check' ? 'Check' : 'Note') + '</span><span>' + esc(w[1]) + '</span></li>').join(''); }
+function updateOut() {
+  if (!S.builder) return;
+  const o = currentOut();
+  $('#out').innerHTML = o.html;
+  $('#warns').innerHTML = warnsHTML(o.warns);
+  $('#rulesUsed').innerHTML = B[S.builder].rules.map(ruleChip).join('');
+  updateSub();
+}
+function updateSub() {
+  if (!S.builder || !$('#subOut')) return;
+  const r = subsequent(S.builder, S.V, S.subN, S.subMode, S.subPin);
+  let html = r.html; if (S.stop) html += '.';
+  $('#subOut').innerHTML = html; $('#subWarns').innerHTML = warnsHTML(r.warns);
+  $('#subHint').textContent = B[S.builder].sub(S.V).pinHint || '';
+  $('#subN').closest('.field').hidden = S.subMode === 'ibid';
+}
+
+/* ===== Find in manual ===== */
+function renderFind() {
+  const q = trim($('#q') ? $('#q').value : '').toLowerCase();
+  let rows;
+  if (!q) rows = IDX.filter(r => r[3] <= 2);
+  else { const words = q.split(' '); rows = IDX.filter(r => { const s = (r[0] + ' ' + r[1]).toLowerCase(); return words.every(w => s.includes(w)); }); }
+  const lim = 120, more = rows.length - lim;
+  $('#findList').innerHTML = (rows.length ? '<ul class="idx">' + rows.slice(0, lim).map(r => '<li class="d' + Math.min(r[3], 3) + '"><span class="rn">' + esc(r[0]) + '</span><span class="rt">' + esc(r[1]) + '</span><span class="pg">p ' + r[2] + '</span></li>').join('') + '</ul>' : '<p class="help">Nothing matches. Try a shorter word, like “treaty” or “website”.</p>') + (more > 0 ? '<p class="fine">Showing the first ' + lim + ' of ' + rows.length + ' matches. Type more to narrow them.</p>' : '');
+}
+
+/* ===== Events ===== */
+function setView(v) {
+  S.view = v;
+  $('#guide').hidden = v !== 'guide'; $('#find').hidden = v !== 'find';
+  $$('.tab').forEach(t => { const on = t.dataset.view === v; t.setAttribute('aria-selected', on); t.classList.toggle('on', on); });
+  if (v === 'find') renderFind();
+}
+function toast(msg) { const t = $('#toast'); if (!t) return; t.textContent = msg; clearTimeout(toast.t); toast.t = setTimeout(() => { t.textContent = ''; }, 2200); }
+async function copyOut() {
+  const el = $('#out'), html = el.innerHTML, text = el.textContent;
+  try {
+    if (window.ClipboardItem) { await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type:'text/html' }), 'text/plain': new Blob([text], { type:'text/plain' }) })]); toast('Copied with italics'); return; }
+    throw 0;
+  } catch (e) {
+    try { await navigator.clipboard.writeText(text); toast('Copied as plain text'); }
+    catch (e2) { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Selected. Press Ctrl+C or ⌘C.'); }
+  }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act],.tab'); if (!b) return;
+  if (b.classList.contains('tab')) { setView(b.dataset.view); return; }
+  const a = b.dataset.act, i = +b.dataset.i;
+  if (a === 'pick') {
+    const o = TREE[S.node].opts[i]; S.path.push({ l:o.l, node:S.node });
+    if (o.go) { S.node = o.go; renderGuide(); }
+    else if (o.point) { S.point = o.point; renderGuide(); }
+    else if (o.build) { startBuilder(o.build, o.pre); renderGuide(); }
+    window.scrollTo({ top:0 });
+  } else if (a === 'back') {
+    if (i < 0) { S.path = []; S.node = 'root'; }
+    else { S.node = S.path[i].node; S.path = S.path.slice(0, i); }
+    S.builder = null; S.point = null; renderGuide();
+  } else if (a === 'clear') { clearForm(); fillForm(); updateOut(); $('#exbanner').hidden = true; }
+  else if (a === 'copy') copyOut();
+  else if (a === 'padd') { (S.V[b.dataset.id] = S.V[b.dataset.id] || ['']).push(''); fillForm(); updateOut(); }
+  else if (a === 'prm') { S.V[b.dataset.id].splice(i, 1); fillForm(); updateOut(); }
+  else if (a === 'radd') { S.V.rows.push({ d:'s', n:'' }); fillForm(); updateOut(); }
+  else if (a === 'rrm') { S.V.rows.splice(i, 1); fillForm(); updateOut(); }
+  else if (a === 'sug') { S.V[b.dataset.id] = b.dataset.val; const inp = $('#f-' + b.dataset.id); if (inp) inp.value = b.dataset.val; applyShow(); updateOut(); }
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'q') { renderFind(); return; }
+  if (!S.builder) return;
+  if (t.id === 'stop') { S.stop = t.checked; updateOut(); return; }
+  if (t.id === 'subN') { S.subN = t.value; updateSub(); return; }
+  if (t.id === 'subMode') { S.subMode = t.value; updateSub(); return; }
+  if (t.id === 'subPin') { S.subPin = t.value; updateSub(); return; }
+  if (t.dataset.f) { S.V[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value; }
+  else if (t.dataset.p) { S.V[t.dataset.p][+t.dataset.i] = t.value; }
+  else if (t.dataset.r) { S.V.rows[+t.dataset.i][t.dataset.r] = t.value; }
+  else return;
+  if (S.example) { S.example = false; const b = $('#exbanner'); if (b) b.hidden = true; }
+  applyShow(); updateOut();
+});
+renderGuide(); setView('guide');
+
+</script>
+</body>
+</html>
